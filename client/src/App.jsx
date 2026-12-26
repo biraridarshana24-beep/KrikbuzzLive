@@ -19,6 +19,12 @@ function App() {
   const [connection, setConnection] = useState("Connecting...");
   const [error, setError] = useState("");
 
+  // Toast Notification
+  const [toast, setToast] = useState({
+    message: "",
+    type: "success",
+  });
+
   // Fan Chat states
   const [chats, setChats] = useState([]);
   const [chatText, setChatText] = useState("");
@@ -32,51 +38,91 @@ function App() {
   // Leaderboard state
   const [leaderboard, setLeaderboard] = useState([]);
 
+  // Auto-hide Toast
+  useEffect(() => {
+    if (!toast.message) return;
+
+    const timer = setTimeout(() => {
+      setToast({
+        message: "",
+        type: "success",
+      });
+    }, 4000);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   // Login and Signup
   async function handleAuth(e) {
     e.preventDefault();
 
     try {
-      const endpoint = authMode === "login" ? "login" : "signup";
+      const currentMode = authMode;
+
+      const endpoint =
+        currentMode === "login" ? "login" : "signup";
 
       const body =
-        authMode === "login"
+        currentMode === "login"
           ? { email, password }
           : { name, email, password };
 
-      const response = await fetch(`${API}/api/auth/${endpoint}`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
+      const response = await fetch(
+        `${API}/api/auth/${endpoint}`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        }
+      );
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Authentication failed");
+        throw new Error(
+          data.message || "Authentication failed"
+        );
       }
 
       localStorage.setItem("token", data.token);
       setToken(data.token);
 
-      alert("Login successful!");
+      setToast({
+        message:
+          currentMode === "login"
+            ? "🏏 Welcome back! Get ready for live cricket action."
+            : "🎉 Welcome to Krikbuzz Live! Your account has been created successfully.",
+        type: "success",
+      });
+
+      setEmail("");
+      setPassword("");
+      setName("");
     } catch (error) {
-      alert(error.message);
+      setToast({
+        message: error.message,
+        type: "error",
+      });
     }
   }
 
   // Logout
   function handleLogout() {
     localStorage.removeItem("token");
+
     setToken("");
     setAuthMode("login");
     setEmail("");
     setPassword("");
     setName("");
 
-    alert("Logged out successfully!");
+    setToast({
+      message:
+        "👋 You have been logged out successfully. See you again!",
+      type: "success",
+    });
   }
 
   // Match Prediction
@@ -102,7 +148,9 @@ function App() {
           },
           body: JSON.stringify({
             innings: match.innings,
-            over: Math.floor((match.legalBalls || 0) / 6),
+            over: Math.floor(
+              (match.legalBalls || 0) / 6
+            ),
             bucket: prediction,
           }),
         }
@@ -111,10 +159,14 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Prediction failed");
+        throw new Error(
+          data.message || "Prediction failed"
+        );
       }
 
-      setPredictionMessage("Prediction submitted successfully!");
+      setPredictionMessage(
+        "Prediction submitted successfully!"
+      );
     } catch (error) {
       setPredictionMessage(error.message);
     }
@@ -146,7 +198,9 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        setChatMessage(data.message || "Failed to send message");
+        setChatMessage(
+          data.message || "Failed to send message"
+        );
         return;
       }
 
@@ -155,7 +209,9 @@ function App() {
           (chat) => chat._id === data.chat._id
         );
 
-        return exists ? prev : [...prev, data.chat];
+        return exists
+          ? prev
+          : [...prev, data.chat];
       });
 
       setChatText("");
@@ -191,7 +247,9 @@ function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || "Unable to get answer");
+        throw new Error(
+          data.message || "Unable to get answer"
+        );
       }
 
       setAnswer(data.answer);
@@ -207,7 +265,9 @@ function App() {
   useEffect(() => {
     async function loadMatches() {
       try {
-        const response = await fetch(`${API}/api/matches`);
+        const response = await fetch(
+          `${API}/api/matches`
+        );
 
         if (!response.ok) {
           throw new Error("Matches load झाले नाहीत.");
@@ -219,7 +279,8 @@ function App() {
         setMatches(matchList);
 
         setMatch((currentMatch) => {
-          const selectedId = currentMatch?.matchId || "demo";
+          const selectedId =
+            currentMatch?.matchId || "demo";
 
           return (
             matchList.find(
@@ -279,7 +340,10 @@ function App() {
           setLeaderboard(data.leaderboard || []);
         }
       } catch (error) {
-        console.error("Leaderboard loading error:", error);
+        console.error(
+          "Leaderboard loading error:",
+          error
+        );
       }
     }
 
@@ -307,12 +371,14 @@ function App() {
           setBalls((previous) => {
             const exists = previous.some(
               (ball) =>
-                Number(ball.seq) === Number(incomingBall.seq)
+                Number(ball.seq) ===
+                Number(incomingBall.seq)
             );
 
             if (exists) {
               return previous.map((ball) =>
-                Number(ball.seq) === Number(incomingBall.seq)
+                Number(ball.seq) ===
+                Number(incomingBall.seq)
                   ? { ...ball, ...incomingBall }
                   : ball
               );
@@ -326,7 +392,8 @@ function App() {
         if (message.type === "commentary") {
           setBalls((previous) =>
             previous.map((ball) =>
-              Number(ball.seq) === Number(message.seq)
+              Number(ball.seq) ===
+              Number(message.seq)
                 ? {
                     ...ball,
                     commentary: message.commentary,
@@ -339,7 +406,8 @@ function App() {
         // Fan Chat
         if (message.type === "chat") {
           setChats((previous) => {
-            const newChat = message.chat || message;
+            const newChat =
+              message.chat || message;
 
             const exists = previous.some(
               (chat) => chat._id === newChat._id
@@ -351,7 +419,10 @@ function App() {
           });
         }
       } catch (error) {
-        console.error("WebSocket Message Error:", error);
+        console.error(
+          "WebSocket Message Error:",
+          error
+        );
       }
     }
 
@@ -359,7 +430,10 @@ function App() {
     function connectSocket() {
       if (cancelled) return;
 
-      console.log("Connecting WebSocket from sequence:", lastSeq);
+      console.log(
+        "Connecting WebSocket from sequence:",
+        lastSeq
+      );
 
       socket = new WebSocket(
         `wss://krikbuzzlive-api.onrender.com/ws?matchId=${matchId}&since=${lastSeq}`
@@ -382,7 +456,9 @@ function App() {
 
         reconnectTimer = setTimeout(() => {
           if (!cancelled) {
-            console.log("Attempting WebSocket Reconnection...");
+            console.log(
+              "Attempting WebSocket Reconnection..."
+            );
             connectSocket();
           }
         }, 2000);
@@ -402,7 +478,9 @@ function App() {
         );
 
         if (!response.ok) {
-          throw new Error("Ball feed load झाला नाही.");
+          throw new Error(
+            "Ball feed load झाला नाही."
+          );
         }
 
         const data = await response.json();
@@ -416,7 +494,10 @@ function App() {
         // Find latest sequence number
         lastSeq = initialBalls.reduce(
           (max, ball) =>
-            Math.max(max, Number(ball.seq) || 0),
+            Math.max(
+              max,
+              Number(ball.seq) || 0
+            ),
           0
         );
 
@@ -446,17 +527,50 @@ function App() {
 
   // Display latest 20 balls
   const latestBalls = [...balls]
-    .sort((a, b) => Number(b.seq) - Number(a.seq))
+    .sort(
+      (a, b) => Number(b.seq) - Number(a.seq)
+    )
     .slice(0, 20);
 
   return (
     <main className="dashboard">
 
+      {/* Toast Notification */}
+      {toast.message && (
+        <div
+          className={`toast-message ${toast.type}`}
+          role={
+            toast.type === "error"
+              ? "alert"
+              : "status"
+          }
+          aria-live="polite"
+        >
+          <span>{toast.message}</span>
+
+          <button
+            type="button"
+            className="toast-close"
+            aria-label="Close notification"
+            onClick={() =>
+              setToast({
+                message: "",
+                type: "success",
+              })
+            }
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Login and Signup */}
       {!token && (
         <section className="auth-section">
           <h2>
-            {authMode === "login" ? "Login" : "Sign Up"}
+            {authMode === "login"
+              ? "Login"
+              : "Sign Up"}
           </h2>
 
           <form onSubmit={handleAuth}>
@@ -464,8 +578,11 @@ function App() {
               <input
                 type="text"
                 placeholder="Your Name"
+                aria-label="Your Name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) =>
+                  setName(e.target.value)
+                }
                 required
               />
             )}
@@ -473,21 +590,29 @@ function App() {
             <input
               type="email"
               placeholder="Email"
+              aria-label="Email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) =>
+                setEmail(e.target.value)
+              }
               required
             />
 
             <input
               type="password"
               placeholder="Password"
+              aria-label="Password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) =>
+                setPassword(e.target.value)
+              }
               required
             />
 
             <button type="submit">
-              {authMode === "login" ? "Login" : "Sign Up"}
+              {authMode === "login"
+                ? "Login"
+                : "Sign Up"}
             </button>
           </form>
 
@@ -495,7 +620,9 @@ function App() {
             type="button"
             onClick={() =>
               setAuthMode(
-                authMode === "login" ? "signup" : "login"
+                authMode === "login"
+                  ? "signup"
+                  : "login"
               )
             }
           >
@@ -526,7 +653,11 @@ function App() {
       </section>
 
       {/* Errors */}
-      {error && <p className="error">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
 
       {/* Match Selection */}
       <section className="match-section">
@@ -558,7 +689,11 @@ function App() {
         </div>
 
         <p>
-          Overs: {Math.floor((match?.legalBalls || 0) / 6)}.
+          Overs:{" "}
+          {Math.floor(
+            (match?.legalBalls || 0) / 6
+          )}
+          .
           {(match?.legalBalls || 0) % 6}
         </p>
 
@@ -576,7 +711,12 @@ function App() {
 
         <p>Predict total runs in this over:</p>
 
+        <label htmlFor="predicted-runs">
+          Select predicted runs
+        </label>
+              
         <select
+          id="predicted-runs"
           value={prediction}
           onChange={(e) => setPrediction(e.target.value)}
         >
@@ -593,7 +733,7 @@ function App() {
           Submit Prediction
         </button>
 
-        <p>{predictionMessage}</p>
+        <p role="status">{predictionMessage}</p>
       </section>
 
       {/* Leaderboard */}
@@ -626,9 +766,14 @@ function App() {
       <section className="chat-section">
         <h2>Fan Chat</h2>
 
-        <div className="chat-messages">
+        <div
+          className="chat-messages"
+          aria-live="polite"
+        >
           {chats.length === 0 ? (
-            <p>No messages yet. Start the conversation!</p>
+            <p>
+              No messages yet. Start the conversation!
+            </p>
           ) : (
             chats.map((chat) => (
               <div
@@ -646,8 +791,11 @@ function App() {
           <input
             type="text"
             value={chatText}
-            onChange={(e) => setChatText(e.target.value)}
+            onChange={(e) =>
+              setChatText(e.target.value)
+            }
             placeholder="Write a message..."
+            aria-label="Write a chat message"
             maxLength={300}
             disabled={!token}
           />
@@ -664,7 +812,9 @@ function App() {
           <p>Please login to send messages.</p>
         )}
 
-        {chatMessage && <p>{chatMessage}</p>}
+        {chatMessage && (
+          <p role="status">{chatMessage}</p>
+        )}
       </section>
 
       {/* Ask the Match */}
@@ -675,22 +825,29 @@ function App() {
           <input
             type="text"
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) =>
+              setQuestion(e.target.value)
+            }
             placeholder="Ask about the current match..."
+            aria-label="Ask a question about the match"
             maxLength={500}
           />
 
           <button
             type="submit"
             disabled={
-              askLoading || !question.trim() || !match
+              askLoading ||
+              !question.trim() ||
+              !match
             }
           >
             {askLoading ? "Asking..." : "Ask"}
           </button>
         </form>
 
-        {answer && <p>{answer}</p>}
+        {answer && (
+          <p role="status">{answer}</p>
+        )}
       </section>
 
       {/* Ball-by-Ball Feed */}
@@ -708,14 +865,18 @@ function App() {
           >
             <strong>Ball #{ball.seq}</strong>
 
-            <span> — {ball.runs ?? 0} Runs</span>
+            <span>
+              {" "}— {ball.runs ?? 0} Runs
+            </span>
 
             <p>
               {ball.commentary ||
                 "Waiting for AI commentary..."}
             </p>
 
-            {ball.wicket && <strong>WICKET!</strong>}
+            {ball.wicket && (
+              <strong>WICKET!</strong>
+            )}
           </article>
         ))}
       </section>

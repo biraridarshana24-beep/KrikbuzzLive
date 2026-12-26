@@ -577,3 +577,131 @@ body,
 body {
   overflow-x: hidden;
 }
+
+/* Success and Error Toast */
+
+.toast-message {
+  position: fixed;
+  top: 15%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  width: min(420px, calc(100% - 40px));
+  padding: 22px 45px 22px 22px;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+.toast-message.success {
+  background: #e6f8ed;
+  color: #126b38;
+  border-left: 5px solid #20a45a;
+}
+
+.toast-message.error {
+  background: #ffe8e8;
+  color: #a51d1d;
+  border-left: 5px solid #dc3545;
+}
+
+.toast-close {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 23px;
+  cursor: pointer;
+}
+
+.toast-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .toast-message {
+    top: 12px;
+    right: 12px;
+    width: calc(100% - 24px);
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-message {
+    animation: none;
+  }
+}
+
+/* BIGGER LOGIN / SIGNUP PAGE */
+
+.auth-section {
+  width: 100%;
+  max-width: 550px !important;
+  margin: 35px auto 30px !important;
+  padding: 45px 40px !important;
+  border-radius: 18px;
+}
+
+.auth-section h2 {
+  font-size: 30px;
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.auth-section form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth-section input {
+  width: 100%;
+  padding: 17px;
+  font-size: 16px;
+  min-height: 55px;
+}
+
+.auth-section button {
+  width: 100%;
+  min-height: 52px;
+  font-size: 16px;
+  margin-top: 10px;
+}
+
+/* MOBILE LOGIN PAGE */
+
+@media (max-width: 600px) {
+  .auth-section {
+    width: 100%;
+    max-width: 100% !important;
+    padding: 30px 22px !important;
+    margin: 20px auto !important;
+  }
+
+  .auth-section h2 {
+    font-size: 26px;
+  }
+
+  .auth-section input {
+    min-height: 52px;
+  }
+}
