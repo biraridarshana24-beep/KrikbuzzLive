@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API = "http://localhost:5000";
+const API = "https://krikbuzzlive-api.onrender.com";
 
 function App() {
   const [matches, setMatches] = useState([]);
@@ -362,7 +362,7 @@ function App() {
       console.log("Connecting WebSocket from sequence:", lastSeq);
 
       socket = new WebSocket(
-        `ws://localhost:5000/ws?matchId=${matchId}&since=${lastSeq}`
+        `wss://krikbuzzlive-api.onrender.com/ws?matchId=${matchId}&since=${lastSeq}`
       );
 
       socket.onopen = () => {
