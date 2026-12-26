@@ -128,16 +128,15 @@ const initializeWebSocket = (server) => {
 const broadcastBall = (ball) => {
     const matchClients = clients.get(ball.matchId);
 
+    console.log("BROADCAST BALL:", ball.seq);
+    console.log("CONNECTED CLIENTS:", matchClients?.size ?? 0);
+
     if (!matchClients) return;
 
     matchClients.forEach((client) => {
-        if (client.ws.readyState !== WebSocket.OPEN) 
-        {
-            return;
-        }
+        if (client.ws.readyState !== WebSocket.OPEN) return;
 
-        if (!client.ready) 
-        {
+        if (!client.ready) {
             client.pending.push(ball);
             return;
         }

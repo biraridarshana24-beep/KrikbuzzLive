@@ -24,14 +24,15 @@ function App() {
   const [chatText, setChatText] = useState("");
   const [chatMessage, setChatMessage] = useState("");
 
+  // Ask the Match states
   const [question, setQuestion] = useState("");
-const [answer, setAnswer] = useState("");
-const [askLoading, setAskLoading] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [askLoading, setAskLoading] = useState(false);
 
   // Leaderboard state
-const [leaderboard, setLeaderboard] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
 
-  // Handle user login and signup
+  // Login and Signup
   async function handleAuth(e) {
     e.preventDefault();
 
@@ -66,7 +67,19 @@ const [leaderboard, setLeaderboard] = useState([]);
     }
   }
 
-  // Submit match prediction
+  // Logout
+  function handleLogout() {
+    localStorage.removeItem("token");
+    setToken("");
+    setAuthMode("login");
+    setEmail("");
+    setPassword("");
+    setName("");
+
+    alert("Logged out successfully!");
+  }
+
+  // Match Prediction
   async function handlePrediction() {
     if (!token) {
       setPredictionMessage("Please login first.");
@@ -107,91 +120,90 @@ const [leaderboard, setLeaderboard] = useState([]);
     }
   }
 
-  // Send Fan Chat Message
-const handleChatSubmit = async (e) => {
-  e.preventDefault();
+  // Fan Chat
+  async function handleChatSubmit(e) {
+    e.preventDefault();
 
-  if (!chatText.trim() || !token || !match) return;
+    if (!chatText.trim() || !token || !match) return;
 
-  try {
+    try {
       const matchId = match.matchId || match._id;
 
       const response = await fetch(
-          `${API}/api/matches/${matchId}/chat`,
-          {
-              method: "POST",
-              headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`
-              },
-              body: JSON.stringify({
-                  text: chatText.trim()
-              })
-          }
+        `${API}/api/matches/${matchId}/chat`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            text: chatText.trim(),
+          }),
+        }
       );
 
       const data = await response.json();
 
       if (!response.ok) {
-          setChatMessage(data.message || "Failed to send message");
-          return;
+        setChatMessage(data.message || "Failed to send message");
+        return;
       }
 
       setChats((prev) => {
-          const exists = prev.some(
-              (chat) => chat._id === data.chat._id
-          );
+        const exists = prev.some(
+          (chat) => chat._id === data.chat._id
+        );
 
-          return exists ? prev : [...prev, data.chat];
+        return exists ? prev : [...prev, data.chat];
       });
 
       setChatText("");
       setChatMessage("Message sent!");
-
-  } catch (error) {
+    } catch (error) {
       setChatMessage("Unable to send message");
-  }
-};
-
-// Ask AI about the current match
-async function handleAskMatch(e) {
-  e.preventDefault();
-
-  if (!question.trim() || !match) return;
-
-  setAskLoading(true);
-  setAnswer("");
-
-  try {
-    const response = await fetch(
-      `${API}/api/matches/${match.matchId}/ask`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          question: question.trim()
-        })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Unable to get answer");
     }
-
-    setAnswer(data.answer);
-    setQuestion("");
-  } catch (error) {
-    setAnswer(error.message);
-  } finally {
-    setAskLoading(false);
   }
-}
 
-  // Load matches and refresh scoreboard every 3 seconds
+  // Ask the Match
+  async function handleAskMatch(e) {
+    e.preventDefault();
+
+    if (!question.trim() || !match) return;
+
+    setAskLoading(true);
+    setAnswer("");
+
+    try {
+      const response = await fetch(
+        `${API}/api/matches/${match.matchId}/ask`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            question: question.trim(),
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Unable to get answer");
+      }
+
+      setAnswer(data.answer);
+      setQuestion("");
+    } catch (error) {
+      setAnswer(error.message);
+    } finally {
+      setAskLoading(false);
+    }
+  }
+
+  // Load Matches and refresh scoreboard
   useEffect(() => {
     async function loadMatches() {
       try {
@@ -206,12 +218,13 @@ async function handleAskMatch(e) {
 
         setMatches(matchList);
 
-        // Preserve currently selected match
         setMatch((currentMatch) => {
           const selectedId = currentMatch?.matchId || "demo";
 
           return (
-            matchList.find((item) => item.matchId === selectedId) ||
+            matchList.find(
+              (item) => item.matchId === selectedId
+            ) ||
             matchList[0] ||
             null
           );
@@ -228,42 +241,162 @@ async function handleAskMatch(e) {
     return () => clearInterval(interval);
   }, []);
 
-  // Connect WebSocket for live balls and AI commentary
+  // WebSocket, Chat, Leaderboard and Live Ball Feed
   useEffect(() => {
     if (!match) return;
 
     const matchId = match.matchId || match._id;
 
-    // Load previous Fan Chat messages
-fetch(`${API}/api/matches/${matchId}/chat`)
-
-
-.then((res) => res.json())
-.then((data) => {
-    setChats(data.chats || []);
-})
-.catch((error) => {
-    console.error("Chat loading error:", error);
-});
-
     if (!matchId) return;
 
     let socket;
     let cancelled = false;
+    let reconnectTimer;
+    let lastSeq = 0;
 
-    // Load Match Leaderboard
-fetch(`${API}/api/matches/${matchId}/leaderboard`)
-.then((res) => res.json())
-.then((data) => {
-    setLeaderboard(data.leaderboard || []);
-})
-.catch((error) => {
-    console.error("Leaderboard loading error:", error);
-});
+    // Load previous Chat messages
+    fetch(`${API}/api/matches/${matchId}/chat`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled) {
+          setChats(data.chats || []);
+        }
+      })
+      .catch((error) => {
+        console.error("Chat loading error:", error);
+      });
 
+    // Load Leaderboard
+    async function loadLeaderboard() {
+      try {
+        const response = await fetch(
+          `${API}/api/matches/${matchId}/leaderboard`
+        );
+
+        const data = await response.json();
+
+        if (!cancelled) {
+          setLeaderboard(data.leaderboard || []);
+        }
+      } catch (error) {
+        console.error("Leaderboard loading error:", error);
+      }
+    }
+
+    loadLeaderboard();
+
+    const leaderboardInterval = setInterval(
+      loadLeaderboard,
+      3000
+    );
+
+    // Handle WebSocket messages
+    function handleSocketMessage(event) {
+      try {
+        const message = JSON.parse(event.data);
+
+        // New Ball
+        if (message.type === "ball") {
+          const incomingBall = message;
+
+          lastSeq = Math.max(
+            lastSeq,
+            Number(incomingBall.seq) || 0
+          );
+
+          setBalls((previous) => {
+            const exists = previous.some(
+              (ball) =>
+                Number(ball.seq) === Number(incomingBall.seq)
+            );
+
+            if (exists) {
+              return previous.map((ball) =>
+                Number(ball.seq) === Number(incomingBall.seq)
+                  ? { ...ball, ...incomingBall }
+                  : ball
+              );
+            }
+
+            return [...previous, incomingBall];
+          });
+        }
+
+        // AI Commentary
+        if (message.type === "commentary") {
+          setBalls((previous) =>
+            previous.map((ball) =>
+              Number(ball.seq) === Number(message.seq)
+                ? {
+                    ...ball,
+                    commentary: message.commentary,
+                  }
+                : ball
+            )
+          );
+        }
+
+        // Fan Chat
+        if (message.type === "chat") {
+          setChats((previous) => {
+            const newChat = message.chat || message;
+
+            const exists = previous.some(
+              (chat) => chat._id === newChat._id
+            );
+
+            return exists
+              ? previous
+              : [...previous, newChat];
+          });
+        }
+      } catch (error) {
+        console.error("WebSocket Message Error:", error);
+      }
+    }
+
+    // Connect WebSocket with automatic reconnection
+    function connectSocket() {
+      if (cancelled) return;
+
+      console.log("Connecting WebSocket from sequence:", lastSeq);
+
+      socket = new WebSocket(
+        `ws://localhost:5000/ws?matchId=${matchId}&since=${lastSeq}`
+      );
+
+      socket.onopen = () => {
+        if (!cancelled) {
+          console.log("WebSocket Connected");
+          setConnection("Live");
+        }
+      };
+
+      socket.onmessage = handleSocketMessage;
+
+      socket.onclose = () => {
+        if (cancelled) return;
+
+        console.log("WebSocket Disconnected");
+        setConnection("Disconnected");
+
+        reconnectTimer = setTimeout(() => {
+          if (!cancelled) {
+            console.log("Attempting WebSocket Reconnection...");
+            connectSocket();
+          }
+        }, 2000);
+      };
+
+      socket.onerror = (error) => {
+        console.error("WebSocket Error:", error);
+        setConnection("Connection error");
+      };
+    }
+
+    // Load previously saved balls before connecting
     async function startLiveFeed() {
       try {
-        // Load previously saved balls
         const response = await fetch(
           `${API}/api/matches/${matchId}/balls?since=0`
         );
@@ -280,86 +413,15 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
 
         setBalls(initialBalls);
 
-        // Find latest saved ball sequence
-        const lastSeq = initialBalls.reduce(
-          (max, ball) => Math.max(max, Number(ball.seq) || 0),
+        // Find latest sequence number
+        lastSeq = initialBalls.reduce(
+          (max, ball) =>
+            Math.max(max, Number(ball.seq) || 0),
           0
         );
 
-        // Establish WebSocket connection
-        socket = new WebSocket(
-          `ws://localhost:5000/ws?matchId=${matchId}&since=${lastSeq}`
-        );
-
-        socket.onopen = () => {
-          setConnection("Live");
-        };
-
-        socket.onclose = () => {
-          setConnection("Disconnected");
-        };
-
-        socket.onerror = () => {
-          setConnection("Connection error");
-        };
-
-        // Receive live ball and AI commentary events
-        socket.onmessage = (event) => {
-          try {
-            const message = JSON.parse(event.data);
-
-            // Handle new ball event
-            if (message.type === "ball") {
-              const incomingBall = message.ball || message;
-
-              setBalls((previous) => {
-                const exists = previous.some(
-                  (ball) =>
-                    Number(ball.seq) === Number(incomingBall.seq)
-                );
-
-                // Update existing ball or add new ball
-                if (exists) {
-                  return previous.map((ball) =>
-                    Number(ball.seq) === Number(incomingBall.seq)
-                      ? { ...ball, ...incomingBall }
-                      : ball
-                  );
-                }
-
-                return [...previous, incomingBall];
-              });
-            }
-
-            // Handle AI-generated commentary event
-            if (message.type === "commentary") {
-              setBalls((previous) =>
-                previous.map((ball) =>
-                  Number(ball.seq) === Number(message.seq)
-                    ? {
-                        ...ball,
-                        commentary: message.commentary,
-                      }
-                    : ball
-                )
-              );
-            }
-
-            if (message.type === "chat") {
-              setChats((prev) => {
-                  const newChat = message.chat || message;
-          
-                  const exists = prev.some(
-                      (chat) => chat._id === newChat._id
-                  );
-          
-                  return exists ? prev : [...prev, newChat];
-              });
-          }
-          } catch (error) {
-            console.error("WebSocket Message Error:", error);
-          }
-        };
+        // Connect WebSocket
+        connectSocket();
       } catch (err) {
         if (!cancelled) {
           setError(err.message);
@@ -369,9 +431,12 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
 
     startLiveFeed();
 
-    // Close WebSocket when match changes
+    // Cleanup
     return () => {
       cancelled = true;
+
+      clearInterval(leaderboardInterval);
+      clearTimeout(reconnectTimer);
 
       if (socket) {
         socket.close();
@@ -390,7 +455,9 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
       {/* Login and Signup */}
       {!token && (
         <section className="auth-section">
-          <h2>{authMode === "login" ? "Login" : "Sign Up"}</h2>
+          <h2>
+            {authMode === "login" ? "Login" : "Sign Up"}
+          </h2>
 
           <form onSubmit={handleAuth}>
             {authMode === "signup" && (
@@ -427,7 +494,9 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
           <button
             type="button"
             onClick={() =>
-              setAuthMode(authMode === "login" ? "signup" : "login")
+              setAuthMode(
+                authMode === "login" ? "signup" : "login"
+              )
             }
           >
             {authMode === "login"
@@ -437,19 +506,26 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
         </section>
       )}
 
-      {/* Application Header */}
+      {/* Header */}
       <header className="topbar">
         <h1>🏏 Krikbuzz Live</h1>
+
         <span>● {connection}</span>
+
+        {token && (
+          <button onClick={handleLogout}>
+            Logout
+          </button>
+        )}
       </header>
 
-      {/* Welcome Section */}
+      {/* Welcome */}
       <section className="welcome">
         <h2>Live Cricket Centre</h2>
         <p>Every ball. Every moment. Live.</p>
       </section>
 
-      {/* Display errors */}
+      {/* Errors */}
       {error && <p className="error">{error}</p>}
 
       {/* Match Selection */}
@@ -462,17 +538,19 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
             onClick={() => setMatch(item)}
             className="match-button"
           >
-            {item.team1 || "INDIA"} vs {item.team2 || "AUSTRALIA"}
+            {item.team1 || "INDIA"} vs{" "}
+            {item.team2 || "AUSTRALIA"}
           </button>
         ))}
       </section>
 
-      {/* Live Scoreboard */}
+      {/* Scoreboard */}
       <section className="score-card">
         <p>CURRENT MATCH</p>
 
         <h2>
-          {match?.team1 || "INDIA"} vs {match?.team2 || "AUSTRALIA"}
+          {match?.team1 || "INDIA"} vs{" "}
+          {match?.team2 || "AUSTRALIA"}
         </h2>
 
         <div className="score">
@@ -485,11 +563,14 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
         </p>
 
         <p>
-          Run Rate: {match?.scoreboard?.runRate ?? match?.runRate ?? 0}
+          Run Rate:{" "}
+          {match?.scoreboard?.runRate ??
+            match?.runRate ??
+            0}
         </p>
       </section>
 
-      {/* Match Prediction */}
+      {/* Prediction */}
       <section className="prediction-section">
         <h2>Match Prediction</h2>
 
@@ -516,84 +597,103 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
       </section>
 
       {/* Leaderboard */}
-<section className="leaderboard-section">
-    <h2>🏆 Match Leaderboard</h2>
+      <section className="leaderboard-section">
+        <h2>🏆 Match Leaderboard</h2>
 
-    {leaderboard.length === 0 ? (
-        <p>No leaderboard data yet.</p>
-    ) : (
-        <div>
+        {leaderboard.length === 0 ? (
+          <p>No leaderboard data yet.</p>
+        ) : (
+          <div>
             {leaderboard.map((player, index) => (
-                <div key={index} className="leaderboard-item">
-                    <strong>#{index + 1} {player.name}</strong>
-                    <span>{player.totalPoints} Points</span>
-                </div>
+              <div
+                key={index}
+                className="leaderboard-item"
+              >
+                <strong>
+                  #{index + 1} {player.name}
+                </strong>
+
+                <span>
+                  {player.totalPoints} Points
+                </span>
+              </div>
             ))}
-        </div>
-    )}
-</section>
+          </div>
+        )}
+      </section>
 
       {/* Fan Chat */}
-<section className="chat-section">
-    <h2>Fan Chat</h2>
+      <section className="chat-section">
+        <h2>Fan Chat</h2>
 
-    <div className="chat-messages">
-        {chats.length === 0 ? (
+        <div className="chat-messages">
+          {chats.length === 0 ? (
             <p>No messages yet. Start the conversation!</p>
-        ) : (
+          ) : (
             chats.map((chat) => (
-                <div key={chat._id} className="chat-message">
-                    <strong>{chat.name}:</strong>
-                    <span> {chat.text}</span>
-                </div>
+              <div
+                key={chat._id}
+                className="chat-message"
+              >
+                <strong>{chat.name}:</strong>
+                <span> {chat.text}</span>
+              </div>
             ))
-        )}
-    </div>
+          )}
+        </div>
 
-    <form onSubmit={handleChatSubmit}>
-        <input
+        <form onSubmit={handleChatSubmit}>
+          <input
             type="text"
             value={chatText}
             onChange={(e) => setChatText(e.target.value)}
             placeholder="Write a message..."
             maxLength={300}
             disabled={!token}
-        />
+          />
 
-        <button type="submit" disabled={!token || !chatText.trim()}>
+          <button
+            type="submit"
+            disabled={!token || !chatText.trim()}
+          >
             Send
-        </button>
-    </form>
+          </button>
+        </form>
 
-    {!token && <p>Please login to send messages.</p>}
-    {chatMessage && <p>{chatMessage}</p>}
-</section>
+        {!token && (
+          <p>Please login to send messages.</p>
+        )}
 
-{/* Ask the Match */}
-<section className="ask-section">
-  <h2>Ask the Match</h2>
+        {chatMessage && <p>{chatMessage}</p>}
+      </section>
 
-  <form onSubmit={handleAskMatch}>
-    <input
-      type="text"
-      value={question}
-      onChange={(e) => setQuestion(e.target.value)}
-      placeholder="Ask about the current match..."
-      maxLength={500}
-    />
+      {/* Ask the Match */}
+      <section className="ask-section">
+        <h2>Ask the Match</h2>
 
-    <button
-      type="submit"
-      disabled={askLoading || !question.trim() || !match}
-    >
-      {askLoading ? "Asking..." : "Ask"}
-    </button>
-  </form>
+        <form onSubmit={handleAskMatch}>
+          <input
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask about the current match..."
+            maxLength={500}
+          />
 
-  {answer && <p>{answer}</p>}
-</section>
+          <button
+            type="submit"
+            disabled={
+              askLoading || !question.trim() || !match
+            }
+          >
+            {askLoading ? "Asking..." : "Ask"}
+          </button>
+        </form>
 
-      {/* Ball-by-Ball Feed and AI Commentary */}
+        {answer && <p>{answer}</p>}
+      </section>
+
+      {/* Ball-by-Ball Feed */}
       <section className="feed-section">
         <h2>Ball-by-Ball Commentary</h2>
 
@@ -602,13 +702,17 @@ fetch(`${API}/api/matches/${matchId}/leaderboard`)
         )}
 
         {latestBalls.map((ball) => (
-          <article className="ball-card" key={ball.seq}>
+          <article
+            className="ball-card"
+            key={ball.seq}
+          >
             <strong>Ball #{ball.seq}</strong>
 
-            <span>{ball.totalRuns ?? 0} Runs</span>
+            <span> — {ball.runs ?? 0} Runs</span>
 
             <p>
-              {ball.commentary || "Waiting for AI commentary..."}
+              {ball.commentary ||
+                "Waiting for AI commentary..."}
             </p>
 
             {ball.wicket && <strong>WICKET!</strong>}

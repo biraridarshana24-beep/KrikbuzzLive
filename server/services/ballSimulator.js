@@ -6,7 +6,7 @@ const generateCommentary = require("./commentaryService");
 
 const MAX_OVERS = Number(process.env.DEMO_MAX_OVERS) || 20;
 
-const generateBall = async () => {
+const generateBall = async () =>    {
     try {
         const match = await Match.findOne({ matchId: "demo" });
 
@@ -140,23 +140,32 @@ const generateBall = async () => {
         // Broadcast every generated ball.
         broadcastBall(newBall);
 
+        console.log("AI Commentary Status:", process.env.ENABLE_AI_COMMENTARY);
+
         // Generate AI commentary only when enabled.
-if (process.env.ENABLE_AI_COMMENTARY === "true") {
-    generateCommentary(newBall.toObject())
-        .then(async (commentary) => {
-            if (!commentary) return;
+        if (String(process.env.ENABLE_AI_COMMENTARY).toLowerCase() === "true") {
+            console.log("Calling generateCommentary function...");
 
-            await Ball.updateOne(
-                { matchId: "demo", seq },
-                { $set: { commentary } }
-            );
+            generateCommentary(newBall.toObject())
 
-            broadcastCommentary("demo", seq, commentary);
-        })
-        .catch((error) => {
+                .then(async (commentary) => {
+                    console.log("AI Commentary Response:", commentary);
+
+                    if (!commentary) {
+                        console.log("AI returned empty commentary");
+                        return;
+                    }
+                    await Ball.updateOne(
+                        { matchId: "demo", seq },
+                        { $set: { commentary } }
+                    );
+
+                    broadcastCommentary("demo", seq, commentary);
+                })
+            .catch((error) => {
             console.error("Commentary background error:", error.message);
-        });
-}
+                });
+        }
 
 console.log(
     `Ball ${seq}: ${totalRuns} runs | Innings ${innings} | Score: ${match.runs}/${match.wickets} | Overs: ${Math.floor(match.legalBalls / 6)}.${match.legalBalls % 6}`
