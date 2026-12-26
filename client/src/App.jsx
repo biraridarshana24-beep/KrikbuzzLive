@@ -714,7 +714,7 @@ function App() {
         <label htmlFor="predicted-runs">
           Select predicted runs
         </label>
-              
+
         <select
           id="predicted-runs"
           value={prediction}
@@ -866,7 +866,7 @@ function App() {
             <strong>Ball #{ball.seq}</strong>
 
             <span>
-              {" "}— {ball.runs ?? 0} Runs
+              {" "}{ball.runs ?? 0} Runs
             </span>
 
             <p>
